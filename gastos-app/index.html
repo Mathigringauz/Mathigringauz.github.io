@@ -345,6 +345,7 @@
   function personas() { return (S.boot && S.boot.personas) || ['Mathi', 'Naty', 'Ambos']; }
   function tieneCasa() { return !(S.boot && S.boot.tieneCasa === false); }
   function nombres() { return (S.boot && S.boot.nombres) || { registro: 'tu REGISTRO', casa: 'Gastos Casa' }; }
+  function repartoFijo() { return S.boot && S.boot.reparto === 'mitad'; }
   function enPesos() { return S.boot && S.boot.formatoParametros === 'pesos'; }
 
   function categoriasActuales() {
@@ -512,7 +513,8 @@
       h += '<div class="row"><span class="k">Pagaron entre los dos</span><span class="v">' + money(c.pagado.Ambos) + '</span></div>';
       h += '<div class="row"><span class="k"><b>Total del mes</b></span><span class="v">' + money(c.total) + '</span></div>';
       if (c.parametros) {
-        h += '<div class="row"><span class="k">Reparto</span><span class="v">' + esc(P[0]) + ' ' + pct(c.parametros.pct1 !== undefined ? c.parametros.pct1 : c.parametros.pctMathi) + ' · ' + esc(P[1]) + ' ' + pct(c.parametros.pct2 !== undefined ? c.parametros.pct2 : c.parametros.pctNaty) + '</span></div>';
+        if (c.parametros.fijo) h += '<div class="row"><span class="k">Le toca a cada uno (50%)</span><span class="v">' + money(c.aDividir / 2) + '</span></div>';
+        if (!c.parametros.fijo) h += '<div class="row"><span class="k">Reparto</span><span class="v">' + esc(P[0]) + ' ' + pct(c.parametros.pct1 !== undefined ? c.parametros.pct1 : c.parametros.pctMathi) + ' · ' + esc(P[1]) + ' ' + pct(c.parametros.pct2 !== undefined ? c.parametros.pct2 : c.parametros.pctNaty) + '</span></div>';
         h += '<div class="result"><div class="t">' + esc(c.resultado) + '</div><div class="big">' + money(c.transferir) + '</div></div>';
         if (c.parametros.porDefecto) h += '<div class="warn-box">Reparto 50/50 porque no hay ingresos cargados para este mes. Cargalos en Ajustes.</div>';
       } else {
@@ -571,7 +573,7 @@
     $('who').textContent = b.usuario.nombre;
     $('nav').classList.remove('hidden');
     var P = personas();
-    $('c-params').classList.toggle('hidden', !b.usuario.personal || !tieneCasa());
+    $('c-params').classList.toggle('hidden', !b.usuario.personal || !tieneCasa() || repartoFijo());
     $('comp-lbl').textContent = P[1] ? 'Compartido con ' + P[1] : 'Compartido';
     $('w-dolar').classList.toggle('hidden', enPesos());
     $('p-m-lbl').textContent = enPesos() ? 'Ingreso ' + P[0] + ' ($)' : 'Sueldo ' + P[0] + ' ($)';
@@ -583,7 +585,7 @@
     seg('f-tipo', S.tipo, function (v) { S.tipo = v; renderForm(); });
     seg('f-medio', S.medio, function (v) { S.medio = v; });
     resetForm(); renderSug(); renderPend();
-    if (b.usuario.personal && tieneCasa()) cargarParams();
+    if (b.usuario.personal && tieneCasa() && !repartoFijo()) cargarParams();
     show('add');
     flush();
   }
