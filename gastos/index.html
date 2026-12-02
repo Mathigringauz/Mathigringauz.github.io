@@ -142,17 +142,13 @@
       <datalist id="sug-det"></datalist>
 
       <div class="switch" id="w-comp">
-        <span>Compartido con Naty</span>
-        <input type="checkbox" id="f-comp" aria-label="Compartido con Naty">
+        <span id="comp-lbl">Compartido</span>
+        <input type="checkbox" id="f-comp" aria-label="Gasto compartido">
       </div>
 
       <div id="w-pago">
         <label class="lbl">Pagado por</label>
-        <div class="seg" id="f-pago">
-          <button data-v="Mathi">Mathi</button>
-          <button data-v="Naty">Naty</button>
-          <button data-v="Ambos">Ambos</button>
-        </div>
+        <div class="seg" id="f-pago"></div>
       </div>
 
       <div id="w-medio">
@@ -171,7 +167,7 @@
 
       <details id="w-mas">
         <summary>Más opciones</summary>
-        <label class="lbl" for="f-mes">Mes de liquidación en Gastos Casa</label>
+        <label class="lbl" for="f-mes" id="mes-lbl">Mes de liquidación de los gastos compartidos</label>
         <input type="month" id="f-mes">
         <p class="muted">Por defecto es el mes de la fecha. Cambialo si un gasto de fin de mes va a la cuenta del mes siguiente.</p>
       </details>
@@ -202,15 +198,17 @@
   <!-- Ajustes -->
   <section class="view" id="v-cfg">
     <div class="card hidden" id="c-params">
-      <h2>Sueldos del mes (Gastos Casa)</h2>
+      <h2>Ingresos del mes (reparto de gastos compartidos)</h2>
       <label class="lbl" for="p-mes">Mes</label>
       <input type="month" id="p-mes">
       <div class="grid2">
-        <div><label class="lbl" for="p-m">Sueldo Mathi ($)</label><input type="text" inputmode="decimal" id="p-m"></div>
-        <div><label class="lbl" for="p-n">Sueldo Naty (USD)</label><input type="text" inputmode="decimal" id="p-n"></div>
+        <div><label class="lbl" for="p-m" id="p-m-lbl">Ingreso 1 ($)</label><input type="text" inputmode="decimal" id="p-m"></div>
+        <div><label class="lbl" for="p-n" id="p-n-lbl">Ingreso 2 ($)</label><input type="text" inputmode="decimal" id="p-n"></div>
       </div>
-      <label class="lbl" for="p-d">Dólar ($/USD)</label>
-      <input type="text" inputmode="decimal" id="p-d">
+      <div id="w-dolar">
+        <label class="lbl" for="p-d">Dólar ($/USD)</label>
+        <input type="text" inputmode="decimal" id="p-d">
+      </div>
       <button class="btn" id="p-save">Guardar sueldos</button>
     </div>
     <div class="card">
@@ -343,6 +341,11 @@
 
   /* ---------- Formulario ---------- */
   function isMathi() { return S.boot && S.boot.usuario.personal; }
+  /* La versión original (Mathi y Naty) no manda personas/tieneCasa/nombres: se usan estos valores por defecto. */
+  function personas() { return (S.boot && S.boot.personas) || ['Mathi', 'Naty', 'Ambos']; }
+  function tieneCasa() { return !(S.boot && S.boot.tieneCasa === false); }
+  function nombres() { return (S.boot && S.boot.nombres) || { registro: 'tu REGISTRO', casa: 'Gastos Casa' }; }
+  function enPesos() { return S.boot && S.boot.formatoParametros === 'pesos'; }
 
   function categoriasActuales() {
     var b = S.boot; if (!b) return [];
@@ -353,14 +356,16 @@
 
   function renderForm() {
     var mathi = isMathi();
+    if (!tieneCasa()) $('f-comp').checked = false;
     var comp = mathi ? $('f-comp').checked : true;
     var ingreso = mathi && S.tipo === 'Ingreso';
     $('f-tipo').classList.toggle('hidden', !mathi);
-    $('w-comp').classList.toggle('hidden', !mathi || ingreso);
+    $('w-comp').classList.toggle('hidden', !mathi || ingreso || !tieneCasa());
     $('w-pago').classList.toggle('hidden', !comp || ingreso);
     $('w-mas').classList.toggle('hidden', !comp || ingreso);
     if (ingreso) $('f-comp').checked = false;
     if (!S.pago) S.pago = S.boot.usuario.nombre;
+    $('f-pago').innerHTML = personas().map(function (p) { return '<button data-v="' + esc(p) + '">' + esc(p) + '</button>'; }).join('');
     seg('f-pago', S.pago, function (v) { S.pago = v; renderDest(); });
 
     var cats = categoriasActuales();
@@ -378,11 +383,11 @@
   $('f-comp').onchange = renderForm;
 
   function destinos() {
-    var mathi = isMathi(), comp = mathi ? $('f-comp').checked : true;
-    if (!mathi) return ['Gastos Casa'];
-    if (S.tipo === 'Ingreso' || !comp) return ['tu REGISTRO'];
-    if (S.pago === 'Mathi') return ['tu REGISTRO', 'Gastos Casa'];
-    return ['Gastos Casa'];
+    var mathi = isMathi(), comp = mathi ? $('f-comp').checked : true, n = nombres();
+    if (!mathi) return [n.casa];
+    if (S.tipo === 'Ingreso' || !comp) return [n.registro];
+    if (S.pago === personas()[0]) return [n.registro, n.casa];
+    return [n.casa];
   }
   function renderDest() { $('f-dest').textContent = 'Se guarda en: ' + destinos().join(' y '); }
 
@@ -498,19 +503,24 @@
     var mes = $('r-mes').value || (S.boot && S.boot.mesActual);
     $('r-casa').innerHTML = '<p class="muted">Cargando…</p>';
     api('summary', { mes: mes }).then(function (r) {
-      var c = r.casa, h = '<h2>Gastos Casa</h2>';
-      h += '<div class="row"><span class="k">Pagó Mathi</span><span class="v">' + money(c.pagado.Mathi) + '</span></div>';
-      h += '<div class="row"><span class="k">Pagó Naty</span><span class="v">' + money(c.pagado.Naty) + '</span></div>';
+      var c = r.casa, P = personas();
+      $('r-casa').classList.toggle('hidden', !c);
+      if (c) {
+      var h = '<h2>' + esc(nombres().casa) + '</h2>';
+      h += '<div class="row"><span class="k">Pagó ' + esc(P[0]) + '</span><span class="v">' + money(c.pagado[P[0]]) + '</span></div>';
+      h += '<div class="row"><span class="k">Pagó ' + esc(P[1]) + '</span><span class="v">' + money(c.pagado[P[1]]) + '</span></div>';
       h += '<div class="row"><span class="k">Pagaron entre los dos</span><span class="v">' + money(c.pagado.Ambos) + '</span></div>';
       h += '<div class="row"><span class="k"><b>Total del mes</b></span><span class="v">' + money(c.total) + '</span></div>';
       if (c.parametros) {
-        h += '<div class="row"><span class="k">Reparto</span><span class="v">Mathi ' + pct(c.parametros.pctMathi) + ' · Naty ' + pct(c.parametros.pctNaty) + '</span></div>';
+        h += '<div class="row"><span class="k">Reparto</span><span class="v">' + esc(P[0]) + ' ' + pct(c.parametros.pct1 !== undefined ? c.parametros.pct1 : c.parametros.pctMathi) + ' · ' + esc(P[1]) + ' ' + pct(c.parametros.pct2 !== undefined ? c.parametros.pct2 : c.parametros.pctNaty) + '</span></div>';
         h += '<div class="result"><div class="t">' + esc(c.resultado) + '</div><div class="big">' + money(c.transferir) + '</div></div>';
+        if (c.parametros.porDefecto) h += '<div class="warn-box">Reparto 50/50 porque no hay ingresos cargados para este mes. Cargalos en Ajustes.</div>';
       } else {
         h += '<div class="warn-box">Falta cargar los sueldos de este mes en Ajustes para calcular el reparto.</div>';
       }
       h += '<h2 style="margin-top:18px">Por categoría</h2>' + catBars(c.categorias);
       $('r-casa').innerHTML = h;
+      }
 
       if (r.personal) {
         var p = r.personal, g = '<h2>Mi registro</h2>';
@@ -534,15 +544,19 @@
 
   /* ---------- Ajustes ---------- */
   $('p-save').onclick = function () {
-    api('setParams', { mes: $('p-mes').value, sueldoMathi: $('p-m').value, sueldoNatyUsd: $('p-n').value, dolar: $('p-d').value })
+    var datos = enPesos()
+      ? { mes: $('p-mes').value, ingreso1: $('p-m').value, ingreso2: $('p-n').value }
+      : { mes: $('p-mes').value, sueldoMathi: $('p-m').value, sueldoNatyUsd: $('p-n').value, dolar: $('p-d').value };
+    api('setParams', datos)
       .then(function () { toast('Sueldos guardados'); })
       .catch(function (e) { toast(e.message, true); });
   };
   $('p-mes').onchange = cargarParams;
   function cargarParams() {
     api('summary', { mes: $('p-mes').value }).then(function (r) {
-      var p = r.casa.parametros;
-      $('p-m').value = p ? p.sueldoMathi : ''; $('p-n').value = p ? p.sueldoNatyUsd : ''; $('p-d').value = p ? p.dolar : '';
+      var p = r.casa && r.casa.parametros;
+      if (enPesos()) { $('p-m').value = p ? p.ingreso1 : ''; $('p-n').value = p ? p.ingreso2 : ''; }
+      else { $('p-m').value = p ? p.sueldoMathi : ''; $('p-n').value = p ? p.sueldoNatyUsd : ''; $('p-d').value = p ? p.dolar : ''; }
     }).catch(function () {});
   }
   $('c-reload').onclick = function () { start(true); };
@@ -556,7 +570,12 @@
     var b = S.boot;
     $('who').textContent = b.usuario.nombre;
     $('nav').classList.remove('hidden');
-    $('c-params').classList.toggle('hidden', !b.usuario.personal);
+    var P = personas();
+    $('c-params').classList.toggle('hidden', !b.usuario.personal || !tieneCasa());
+    $('comp-lbl').textContent = P[1] ? 'Compartido con ' + P[1] : 'Compartido';
+    $('w-dolar').classList.toggle('hidden', enPesos());
+    $('p-m-lbl').textContent = enPesos() ? 'Ingreso ' + P[0] + ' ($)' : 'Sueldo ' + P[0] + ' ($)';
+    $('p-n-lbl').textContent = enPesos() ? 'Ingreso ' + (P[1] || '') + ' ($)' : 'Sueldo ' + (P[1] || '') + ' (USD)';
     $('c-info').textContent = 'Conectado como ' + b.usuario.nombre + (IS_GAS ? ' (desde la página del script).' : '.');
     $('r-mes').value = $('r-mes').value || b.mesActual;
     $('p-mes').value = $('p-mes').value || b.mesActual;
@@ -564,7 +583,7 @@
     seg('f-tipo', S.tipo, function (v) { S.tipo = v; renderForm(); });
     seg('f-medio', S.medio, function (v) { S.medio = v; });
     resetForm(); renderSug(); renderPend();
-    if (b.usuario.personal) cargarParams();
+    if (b.usuario.personal && tieneCasa()) cargarParams();
     show('add');
     flush();
   }
