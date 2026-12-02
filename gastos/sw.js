@@ -1,5 +1,5 @@
 // Guarda la interfaz para que abra sin conexión. Los datos siempre van al servidor.
-const CACHE = 'gastos-v2';
+const CACHE = 'gastos-v3';
 const ARCHIVOS = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', (e) => {
