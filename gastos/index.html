@@ -517,10 +517,12 @@
         g += '<div class="row"><span class="k">Ingresos</span><span class="v">' + money(p.ingresos) + '</span></div>';
         g += '<div class="row"><span class="k">Gastos</span><span class="v">' + money(p.gastos) + '</span></div>';
         g += '<div class="row"><span class="k" style="padding-left:10px">débito / efectivo</span><span class="v">' + money(p.gastosDebito) + '</span></div>';
-        g += '<div class="row"><span class="k" style="padding-left:10px">crédito</span><span class="v">' + money(p.gastosCredito) + '</span></div>';
-        g += '<div class="result"><div class="t">Saldo del mes</div><div class="big">' + money(p.saldo) + '</div></div>';
+        g += '<div class="row"><span class="k" style="padding-left:10px">resúmenes de tarjeta</span><span class="v">' + money(p.gastosTarjeta !== undefined ? p.gastosTarjeta : p.gastosCredito) + '</span></div>';
+        g += '<div class="result"><div class="t">Dinero restante del mes</div><div class="big">' + money(p.saldo) + '</div></div>';
+        if (p.creditoPendiente) g += '<div class="row"><span class="k muted">Compras con crédito pendientes de resumen</span><span class="v muted">' + money(p.creditoPendiente) + '</span></div><p class="muted" style="font-size:12px;margin:2px 0 0">No se suman a los gastos hasta que llega el resumen de la tarjeta.</p>';
         if (p.presupuesto) {
           g += '<h2 style="margin-top:18px">Presupuesto</h2>';
+          if (p.disponible !== undefined) g += '<div class="row"><span class="k">Disponible para topes</span><span class="v">' + money(p.disponible) + '</span></div>';
           g += catBars(p.presupuesto.map(function (x) { return { categoria: x.categoria, gastado: x.gastado, tope: x.tope, estado: x.estado }; }));
           var malos = p.presupuesto.filter(function (x) { return x.estado === 'excedido'; });
           if (malos.length) g += '<div class="warn-box">Excedidos: ' + malos.map(function (x) { return esc(x.categoria); }).join(', ') + '</div>';
